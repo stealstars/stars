@@ -1,17 +1,17 @@
 {
   "name": "fief-ledger",
   "displayName": "领地档案",
-  "version": "0.9.95",
+  "version": "0.9.96",
   "channel": "stable",
   "schemaVersion": 1,
   "loaderMin": "0.1.0",
-  "publishedAt": "2026-11-20",
+  "publishedAt": "2026-12-01",
   "loader": {
-    "version": 11,
-    "sha256": "466da8ec5176918b1c0bcef7e61a8d931e5704b1165df06dfc895ec1cf95280a"
+    "version": 12,
+    "sha256": "6a62af6002ba6761b67bcc678f4c74325f8c3b14cdb0eabb2500df85eb1f15bc"
   },
   "moduleCount": 17,
-  "totalBytes": 970859,
+  "totalBytes": 971309,
   "modules": [
     {
       "path": "modules/worldbook.js",
@@ -112,8 +112,8 @@
     {
       "path": "modules/core.js",
       "desc": "主脚本",
-      "bytes": 341639,
-      "sha256": "4189c9951b534dd138762415ce8b6093521bc7ca38e41f71ddc36f107e699cb2"
+      "bytes": 342089,
+      "sha256": "ee690d3245e81995b94267a101bfc6bc8a115c6f0575c12e1f93a8ed997afc51"
     }
   ]
 }

@@ -159,7 +159,9 @@
     try { if (m.variables != null) bags.push(m.variables); } catch (e) { /* 忽略 */ }
     try { if (m.extra && m.extra.variables != null) bags.push(m.extra.variables); } catch (e) { /* 忽略 */ }
     for (const bag of bags) {
-      const st = statFromBag(bag);
+      // 导出的变量数组与 swipes 同序。没有选中索引的老存档仍按原顺序读取。
+      const active = Array.isArray(bag) && Number.isInteger(m.swipe_id) && m.swipe_id >= 0;
+      const st = statFromBag(active ? bag[m.swipe_id] : bag);
       if (st) return st;
     }
     return null;
@@ -1290,6 +1292,10 @@
     return bracketRows(s.slice(at + open.length, end));
   }
 
+  function fiefBlocks(text, tag) {
+    return text.match(new RegExp('<' + tag + '>[\\s\\S]*?</' + tag + '>', 'g')) || [];
+  }
+
   const UNIT_OF = { 千: 1e3, 万: 1e4, 亿: 1e8, 万亿: 1e12 };
 
   const CN_DIGIT = {
@@ -1541,6 +1547,7 @@
       军事: [], 要事: [], 营造: [], 物产: [], 胜景: [], 邻邦: [], 治下: null,
       rows: rowsByTag(rows),
     };
+    const affairs = [];
     for (const f of rows) {
       const k = f[0];
       if (k === '领地') {
@@ -1574,6 +1581,8 @@
           if (f[3]) u.层级 = f[3];
           out.军事.push(u);
         }
+      } else if (k === '政务') {
+        if (f[1]) affairs.push(f[1]);
       } else if (k === '要事') {
         if (f[1]) out.要事.push(f[1]);
       } else if (k === '营造') {
@@ -1588,14 +1597,17 @@
         out.治下 = { 头衔: f[1] || '', 主: f[2] || '', 副: f[3] || '', 态度: f[4] || '' };
       }
     }
+    if (affairs.length) out.要事 = affairs;
     return out.领地名 ? out : null;
   }
 
   function latestDomainBlocks(msgs) {
     const map = {};
     for (const m of msgs) {
-      const info = parseDomainBlock(mesText(m));
-      if (info) map[info.领地名] = info;
+      for (const block of fiefBlocks(mesText(m), 'fief_domain')) {
+        const info = parseDomainBlock(block);
+        if (info) map[info.领地名] = info;
+      }
     }
     return map;
   }
@@ -1648,10 +1660,12 @@
     const map = {};
     let any = null;
     for (const m of msgs) {
-      const r = parseReportBlock(mesText(m));
-      if (!r) continue;
-      any = r;
-      if (r.领地名) map[r.领地名] = r;
+      for (const block of fiefBlocks(mesText(m), 'fief_report')) {
+        const r = parseReportBlock(block);
+        if (!r) continue;
+        any = r;
+        if (r.领地名) map[r.领地名] = r;
+      }
     }
     return { byDomain: map, last: any };
   }
@@ -1834,12 +1848,10 @@
     let patchCount = 0;
     msgs.forEach((m, idx) => {
       const text = mesText(m);
-      if (!text) return;
       const who = m && m.is_user ? '玩家' : 'AI';
-      const sig = idx + '|' + who + '|' + text.length + '|' + text.slice(-40);
       let rec = msgCache.get(idx);
-      if (!rec || rec.sig !== sig) {
-        rec = Object.assign({ sig }, contribute(text, idx, who), { builds: buildInfoFromMessage(text) });
+      if (!rec || rec.text !== text || rec.who !== who) {
+        rec = Object.assign({ text, who }, contribute(text, idx, who), { builds: buildInfoFromMessage(text) });
         msgCache.set(idx, rec);
       }
       patchCount += rec.count;
@@ -1916,16 +1928,17 @@
     return root;
   }
 
-  let replayCache = { key: '', state: null };
+  function sameMessageText(msgs, texts) {
+    return msgs.length === texts.length && msgs.every((m, i) => mesText(m) === texts[i]);
+  }
+
+  let replayCache = { chatId: null, texts: [], state: null };
 
   function replayStateCached(msgs) {
-    let sum = 0;
-    for (const m of msgs) sum += mesText(m).length;
-    const tail = msgs.length ? mesText(msgs[msgs.length - 1]).slice(-40) : '';
-    const key = msgs.length + '|' + sum + '|' + tail;
-    if (replayCache.key === key) return replayCache.state;
+    const chatId = currentChatId();
+    if (replayCache.chatId === chatId && sameMessageText(msgs, replayCache.texts)) return replayCache.state;
     const state = replayState(msgs);
-    replayCache = { key, state };
+    replayCache = { chatId, texts: msgs.map(mesText), state };
     return state;
   }
 
@@ -7403,24 +7416,19 @@
     if (!stat) return 'nostat';
     const assets = stat.主角 && stat.主角.资产;
     if (!assets || typeof assets !== 'object') return 'noassets';
-    const parts = [];
-    for (const k of Object.keys(assets)) {
-      const a = assets[k];
-      if (!a || typeof a !== 'object' || !/^领地/.test(String(a.类型 == null ? '' : a.类型))) continue;
-      const rows = normalizeInner(a.内部资产).map(({ key, item }) => (
-        key + '|' + String(item.类型 || '') + '|' + tagsText(item.标签) + '|' + effectText(item.效果) + '|' + String(item.品质 || '')
-      ));
-      parts.push(k + '#' + rows.join(';'));
-    }
-    return parts.join('||') || 'empty';
+    // 指标和金库在领地本身，数量和归属也可能变而建筑名不变。
+    return JSON.stringify([assets, stat.主角.姓名, stat.主角.身份]);
   }
+
+  let messageRevision = { chatId: null, texts: [], number: 0 };
 
   function messageSignature() {
     const msgs = getMessages();
-    if (!msgs.length) return 'M0';
-    const last = msgs[msgs.length - 1];
-    const t = mesText(last);
-    return 'M' + msgs.length + ':' + t.length + ':' + t.slice(-40);
+    const chatId = currentChatId();
+    if (messageRevision.chatId !== chatId || !sameMessageText(msgs, messageRevision.texts)) {
+      messageRevision = { chatId, texts: msgs.map(mesText), number: messageRevision.number + 1 };
+    }
+    return 'M' + messageRevision.number;
   }
 
   function checkOnce(force) {
