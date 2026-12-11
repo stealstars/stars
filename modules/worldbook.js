@@ -269,20 +269,20 @@
    *   [瓦伦蒂亚]      规模: 超级城市
    * 而势力总述写的是「定位:」「疆域:」，两者都没有。
    */
-  var SCALE_RE = /(^|[\s|｜,，])(?:规模|地点类别|城市规模|等级规模)\s*[:：]\s*([^\n|｜]{1,24})/m;
+  var SCALE_RE = /(^|[\s|｜,，\[\]【】])(?:领地规模|规模|地点类别|城市规模|等级规模)\s*[:：]\s*([^\n|｜\[\]【】]{1,24})/m;
 
   /**
-   * 原文的规模写法五花八门，真正能对上七档的只有一部分。
+   * 原文的规模写法五花八门，真正能对上八档的只有一部分。
    * 拿命定卡统计过：
    *   对得上     大型城市 / 中型城镇 / 小型村镇 / 村庄 / 超级城市
    *   归并不了   庞大城邦 / 远古生态区级 / 巨型城市 / 首都级 / 大型港市 / 中型圣所城镇
    *   根本不是规模  「30人以内」「50人以内」（那是人口）
    *               「高度: 平均高度240米…」（建筑高度，被 SCALE_RE 误抓）
-   * 外交页以前直接把原文塞进档位标签，所以显示的是一堆非七档的词。
+   * 外交页只显示正式档名。
    */
-  var TIER7 = ['村庄', '小型村镇', '中型城镇', '大型城市', '超级城市', '小国或帝国行省', '大国'];
+  var TIER_NAMES = ['村庄', '小型村镇', '中型城镇', '大型城市', '超级城市', '小国或帝国行省', '大国', '位面'];
 
-  /** 原文规模 → 七档。比不中返回空串，绝不原样留着 */
+  /** 原文规模 → 八档。比不中返回空串。 */
   var TIER_RULES = [
     [/^村庄$/, '村庄'],
     [/^小型村镇$/, '小型村镇'],
@@ -291,6 +291,7 @@
     [/^超级城市$/, '超级城市'],
     [/^小国或帝国行省$/, '小国或帝国行省'],
     [/^大国$/, '大国'],
+    [/^位面(?:级|档)?$/, '位面'],
 
     [/^(村落|小村|村|屯|营地|聚落)$/, '村庄'],
     [/^(小镇|集镇|乡镇|镇)$/, '小型村镇'],
@@ -310,10 +311,10 @@
   ];
 
   /**
-   * 原文规模 → 七档。
+   * 原文规模 → 八档。
    * 会剥掉括号补充（「大型城市(港口)」）、取区间里大的那个（「村庄-小型村镇」）。
    */
-  function cleanTier7(raw) {
+  function cleanTier(raw) {
     var t = String(raw || '').trim();
     if (!t) return '';
     // 明显不是规模的：人口、高度、距离
@@ -334,8 +335,8 @@
       if (segs.length > 1) {
         var best = '';
         for (var s = 0; s < segs.length; s += 1) {
-          var one = cleanTier7(segs[s]);
-          if (one && TIER7.indexOf(one) > TIER7.indexOf(best || '村庄')) best = one;
+          var one = cleanTier(segs[s]);
+          if (one && TIER_NAMES.indexOf(one) > TIER_NAMES.indexOf(best)) best = one;
         }
         if (best) return best;
       }
@@ -354,8 +355,7 @@
   function placeScale(content) {
     var m = String(content || '').match(SCALE_RE);
     if (!m) return '';
-    // 归并进七档；归并不了就留空，宁可没有也别显示「远古生态区级」
-    return cleanTier7(m[2]);
+    return cleanTier(m[2]);
   }
 
   /** 原文那句规模写了什么（想知道为什么归并不了就看这个） */
@@ -990,8 +990,9 @@
     normalize: normalize,
     placeScale: placeScale,
     placeScaleRaw: placeScaleRaw,
-    cleanTier7: cleanTier7,
-    TIER7: TIER7,
+    // 保留旧调试接口名，返回当前档位。
+    cleanTier7: cleanTier,
+    TIER7: TIER_NAMES,
     pickField: pickField,
     /** 诊断：把能查到的东西全列出来，扫不到时照着这个看断在哪 */
     debug: function () {

@@ -1,8 +1,7 @@
 /**
  * 找领地扩展世界书。
  *
- * 文件名会变（用户在酒馆里导出一次就多一个后缀：…-1.json、…-2.json），
- * 所以按目录扫，认「领地扩展」开头的 JSON，跳过改前备份。
+ * 优先用现行的「领地.json」。旧导出按「领地扩展」前缀查找，跳过备份。
  * 找不到就返回 null，调用方自己决定是跳过还是报错。
  */
 import fs from 'node:fs';
@@ -11,6 +10,8 @@ import path from 'node:path';
 const DIR = 'D:/223/领地开始';
 
 export function findExtBook() {
+  const current = path.join(DIR, '领地.json');
+  if (fs.existsSync(current)) return current;
   let names = [];
   try { names = fs.readdirSync(DIR); } catch (e) { return null; }
 

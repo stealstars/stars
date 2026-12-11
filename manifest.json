@@ -1,23 +1,23 @@
 {
   "name": "fief-ledger",
   "displayName": "领地档案",
-  "version": "0.9.96",
+  "version": "0.9.97",
   "channel": "stable",
   "schemaVersion": 1,
   "loaderMin": "0.1.0",
-  "publishedAt": "2026-12-01",
+  "publishedAt": "2026-12-11",
   "loader": {
-    "version": 12,
-    "sha256": "6a62af6002ba6761b67bcc678f4c74325f8c3b14cdb0eabb2500df85eb1f15bc"
+    "version": 14,
+    "sha256": "4750c06d1a35fb5d8d4e5ce5684ed86d81502decd9388b78d2ac36fbbd2fb963"
   },
   "moduleCount": 17,
-  "totalBytes": 971309,
+  "totalBytes": 968993,
   "modules": [
     {
       "path": "modules/worldbook.js",
       "desc": "世界书读取",
-      "bytes": 42082,
-      "sha256": "3c14d00dbd4a0d46004af1418ce3115ebd18103dddab804c26c41f84ae073386"
+      "bytes": 42049,
+      "sha256": "4f297192124a83ae315cb648a36a7d56ee3beae04e69db9e7e4adefbcb904a29"
     },
     {
       "path": "modules/policy.data.js",
@@ -70,8 +70,8 @@
     {
       "path": "modules/prompts/diplomacy.js",
       "desc": "外交提示词",
-      "bytes": 28316,
-      "sha256": "3dec656eca72c84294f190da221e08d55648d5f1ceb4a820a425d54f43f4542b"
+      "bytes": 26166,
+      "sha256": "e9b44dd45b1dd48b7bb9cf48281479a04042b0ec24ad61de371538df2f171e40"
     },
     {
       "path": "modules/prompts/policy.js",
@@ -112,8 +112,8 @@
     {
       "path": "modules/core.js",
       "desc": "主脚本",
-      "bytes": 342089,
-      "sha256": "ee690d3245e81995b94267a101bfc6bc8a115c6f0575c12e1f93a8ed997afc51"
+      "bytes": 341956,
+      "sha256": "38aa5ee3fb5c983b4d4322b3d2fd920a9d7a926ccbbb54d19dbf19d6e60d742d"
     }
   ]
 }

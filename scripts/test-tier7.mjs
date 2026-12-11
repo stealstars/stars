@@ -1,5 +1,5 @@
 /**
- * 规模档归并：原文那些五花八门的写法，到底能不能落进七档
+ * 原文规模归并到正式档位。
  *
  * 玩家报的问题：「层级数量不合实际」。
  * 根因是 placeScale 原样返回原文，外交页把「庞大城邦」「远古生态区级」
@@ -22,7 +22,7 @@ const ok = (n, c, e) => {
   else { fail += 1; console.log('  [!!] ' + n + (e ? '  -> ' + e : '')); }
 };
 
-console.log('=== 1. 原文写法 → 七档 ===');
+console.log('=== 1. 原文写法 → 八档 ===');
 const CASES = [
   // 原词
   ['村庄', '村庄'],
@@ -32,6 +32,9 @@ const CASES = [
   ['超级城市', '超级城市'],
   ['小国或帝国行省', '小国或帝国行省'],
   ['大国', '大国'],
+  ['位面', '位面'],
+  ['位面级', '位面'],
+  ['位面档', '位面'],
 
   // 带括号
   ['大型城市(港口)', '大型城市'],
@@ -54,6 +57,7 @@ const CASES = [
 
   // 区间
   ['村庄-小型村镇(规模不定)', '小型村镇'],
+  ['大国-位面', '位面'],
 
   // 根本不是规模 → 留空
   ['30人以内', ''],
@@ -87,16 +91,16 @@ else {
       withScale += 1;
       if (B.TIER7.indexOf(p.scale) < 0) {
         nonTier += 1;
-        console.log('  ✘ 非七档: ' + p.name + ' → ' + JSON.stringify(p.scale));
+        console.log('  ✘ 非正式档位: ' + p.name + ' → ' + JSON.stringify(p.scale));
       }
       dist[p.scale] = (dist[p.scale] || 0) + 1;
     }
   }
   console.log('  有规模档的地点数: ' + withScale);
   console.log('  档位分布: ' + JSON.stringify(dist));
-  ok('全部落进七档', nonTier === 0, String(nonTier) + ' 个例外');
+  ok('全部落进八档', nonTier === 0, String(nonTier) + ' 个例外');
 
-  // 归并不了的（原文写了规模但七档比不中）应当留空，而不是原样显示
+  // 无法归并时留空。
   let rawHasButEmpty = 0;
   for (const k of Object.keys(tree)) {
     for (const p of tree[k].places) {

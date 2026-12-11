@@ -8,24 +8,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadExtBook } from './ext-book.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CORE = fs.readFileSync(path.join(ROOT, 'modules/core.js'), 'utf8');
-// 世界书一直在改名：5合1 → 6合1 → 7合1。
-// 按前缀自动挑最新的那个，免得每改一版都要动测试。
-const WB_DIR = 'D:/223/领地开始';
-const WB_NAME = fs.readdirSync(WB_DIR)
-  .filter((n) => /^领地扩展-.*\.json$/.test(n) && !/改前|备份/.test(n))
-  .map((n) => ({ n, t: fs.statSync(path.join(WB_DIR, n)).mtimeMs }))
-  .sort((a, b) => b.t - a.t)
-  .map((x) => x.n)[0];
-if (!WB_NAME) {
+const book = loadExtBook();
+if (!book) {
   console.log('找不到世界书，跳过');
   process.exit(0);
 }
-console.log('世界书: ' + WB_NAME);
-const WB = JSON.parse(fs.readFileSync(path.join(WB_DIR, WB_NAME), 'utf8'));
-const all = Object.values(WB.entries).map((e) => String(e.content || '')).join('\n');
+console.log('世界书: ' + path.basename(book.path));
+const all = book.entries.map((e) => String(e.content || '')).join('\n');
 
 let pass = 0;
 let fail = 0;

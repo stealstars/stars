@@ -12,7 +12,7 @@
  *
  * 检测通道：函数挂载 / 事件订阅 / 变量指纹 / 消息指纹
  * 数据契约：<fief_domain> <fief_report> <fief_build>，字段按行首标签归类
- * 档位常量：TIERS 照抄世界书「二、七档规模阶梯」，自检页会核对
+ * 档位常量：TIERS 对照世界书「八档规模阶梯」，自检页会核对
  * ========================================================================== */
 (() => {
   'use strict';
@@ -2675,29 +2675,27 @@
     return ordered;
   }
 
-  /* ------------------------------------------- 七档阶梯与指标归一 */
-  /**
-   * 照抄世界书「二、七档规模阶梯」，slots 应与 6/10/18/30/45/60+/90+ 对齐。
-   * alias 用于从文本里认档位；**长词必须优先命中**，所以 tierOf 从高档往低档扫，
-   * 且低档别名不能是高档别名的子串。
-   * 第七档不再收「帝国」——第六档叫「小国或帝国行省」，收「帝国」会把行省误判成大国。
-   *
-   * 数值口径对齐「领地扩展 v9（7合1·含可选治世经验）」：
-   *   1 村庄 200-500万Z / +50万Z  |  2 小型村镇 1500-3000万Z / +200万Z
-   *   3 中型城镇 1-2亿Z / +1000万Z |  4 大型城市 6-12亿Z / +3500万Z
-   *   5 超级城市 35-60亿Z / +1.5亿Z | 6 小国或帝国行省 200-400亿Z / +10亿Z
-   *   7 大国 1000-2000亿Z / +60亿Z
-   * 世界书改数值时这里必须跟着改——面板显示的「基础月结余」就是取 base。
-   */
+  /* ------------------------------------------- 八档阶梯与指标归一 */
+  // 数值取自《领地》的规模阶梯。别名从高档往低档查，避免「城市」吞掉「超级城市」。
   const TIERS = [
-    { n: 1, name: '村庄', value: '200-500万Z', slot: 6, base: '+50万Z/月', lv: '第二层级 Lv.5–8', alias: ['村庄', '村落', '村子'] },
-    { n: 2, name: '小型村镇', value: '1500-3000万Z', slot: 10, base: '+200万Z/月', lv: '第三层级 Lv.9–12', alias: ['小型村镇', '村镇', '乡镇', '集镇'] },
-    { n: 3, name: '中型城镇', value: '1-2亿Z', slot: 18, base: '+1000万Z/月', lv: '第三层级 Lv.9–12', alias: ['中型城镇', '城镇'] },
-    { n: 4, name: '大型城市', value: '6-12亿Z', slot: 30, base: '+3500万Z/月', lv: '第四层级 Lv.13–16', alias: ['大型城市', '城市'] },
-    { n: 5, name: '超级城市', value: '35-60亿Z', slot: 45, base: '+1.5亿Z/月', lv: '第四层级 Lv.13–16', alias: ['超级城市', '超大城市'] },
-    { n: 6, name: '小国或帝国行省', value: '200-400亿Z', slot: 60, base: '+10亿Z/月', lv: '第五层级 Lv.17–20', alias: ['小国或帝国行省', '帝国行省', '行省', '小国'] },
-    { n: 7, name: '大国', value: '1000-2000亿Z', slot: 90, base: '+60亿Z/月', lv: '第六层级 Lv.21–24', alias: ['大国', '帝国本土', '帝国全境'] },
+    { n: 1, name: '村庄', value: '200-500万Z', slot: 6, base: '+50万Z/月', delta: '25万Z', lv: '第二层级 Lv.5–8', alias: ['村庄', '村落', '村子'] },
+    { n: 2, name: '小型村镇', value: '1500-3000万Z', slot: 10, base: '+200万Z/月', delta: '100万Z', lv: '第三层级 Lv.9–12', alias: ['小型村镇', '村镇', '乡镇', '集镇'] },
+    { n: 3, name: '中型城镇', value: '1-2亿Z', slot: 18, base: '+1000万Z/月', delta: '500万Z', lv: '第三层级 Lv.9–12', alias: ['中型城镇', '城镇'] },
+    { n: 4, name: '大型城市', value: '6-12亿Z', slot: 30, base: '+3500万Z/月', delta: '1750万Z', lv: '第四层级 Lv.13–16', alias: ['大型城市', '城市'] },
+    { n: 5, name: '超级城市', value: '35-60亿Z', slot: 45, base: '+1.5亿Z/月', delta: '7500万Z', lv: '第四层级 Lv.13–16', alias: ['超级城市', '超大城市'] },
+    { n: 6, name: '小国或帝国行省', value: '200-400亿Z', slot: 60, slotPlus: true, base: '+10亿Z/月', delta: '5亿Z', lv: '第五层级 Lv.17–20', alias: ['小国或帝国行省', '帝国行省', '行省', '小国'] },
+    { n: 7, name: '大国', value: '1000-2000亿Z', slot: 90, slotPlus: true, base: '+60亿Z/月', delta: '30亿Z', lv: '第六层级 Lv.21–24', alias: ['大国', '帝国本土', '帝国全境'] },
+    { n: 8, name: '位面', value: '5000-10000亿Z', slot: 120, slotPlus: true, base: '+300亿Z/月', delta: '150亿Z', lv: '第七层级 Lv.25–28', requirement: '具位面权柄', alias: ['位面'] },
   ];
+
+  function tierSlots(tier) {
+    return String(tier.slot) + (tier.slotPlus ? '+' : '');
+  }
+
+  function tierDetails(tier) {
+    return '领地价值 ' + tier.value + ' · 修正块 Δ ' + tier.delta + ' · 实力下限 ' + tier.lv
+      + (tier.requirement ? ' · ' + tier.requirement : '');
+  }
 
   function tierOf(txt) {
     const s = String(txt || '').trim();
@@ -2731,7 +2729,7 @@
 
   /**
    * 档位表与世界书的一致性自检。
-   * TIERS 是照着世界书「二、七档规模阶梯」抄下来的常量；抄错或世界书改版，
+   * TIERS 是照着世界书「八档规模阶梯」抄下来的常量；抄错或世界书改版，
    * 这里会指出来——省得面板悄悄显示一份过期数据。
    * 只比对世界书里出现的档名，不做数字反推。
    */
@@ -2756,7 +2754,6 @@
       matched: found.length,
       matchedNames: found,
       inOrder,
-      // 脚本的槽位序列，世界书里是 6/10/18/30/45/60+/90+
       slots: TIERS.map((t) => t.slot),
     };
   }
@@ -3451,7 +3448,7 @@
   .fl-chip.blue { color: var(--fl-plan); border-color: rgba(143,169,207,0.28); }
   .fl-chip.green { color: var(--fl-ok); border-color: rgba(143,191,122,0.26); }
 
-  /* ---- 七档阶梯 ---- */
+  /* ---- 规模阶梯 ---- */
   .fl-ladder { flex: none; width: 246px; text-align: right; }
   .fl-lad-h { display: flex; align-items: baseline; gap: 8px; justify-content: flex-end; }
   .fl-lad-h i { font-style: normal; font-size: calc(10px * var(--fl-fs, 1)); letter-spacing: 2.4px; color: var(--fl-dimmer); }
@@ -4243,7 +4240,7 @@
         .fl-chips::-webkit-scrollbar { display: none; }
         .fl-chip { flex: none; font-size: calc(9.5px * var(--fl-fs, 1)); padding: 1px 6px; letter-spacing: 0; }
     
-        /* 七档阶梯：与规模并成一行 */
+        /* 规模阶梯：与规模并成一行 */
         .fl-ladder {
           grid-area: ladder; display: flex; align-items: center;
           gap: 7px; width: 100%; text-align: left; padding: 0;
@@ -4460,8 +4457,8 @@
     ch = s ? s.charAt(0) : '领';
     const n = tier ? tier.n : 0;
     let pips = '';
-    for (let i = 0; i < 7; i += 1) {
-      const x = 43 + (i - 3) * 6;
+    for (let i = 0; i < TIERS.length; i += 1) {
+      const x = 43 + (i - (TIERS.length - 1) / 2) * 6;
       const on = i < n;
       pips += `<rect x="${x - 1.6}" y="71" width="3.2" height="3.2" transform="rotate(45 ${x} 72.6)" fill="${on ? 'rgba(0,0,0,0.52)' : 'rgba(0,0,0,0.14)'}"></rect>`;
     }
@@ -5719,10 +5716,10 @@
     const tier = d.tier;
     const n = tier ? tier.n : 0;
     let segs = '';
-    for (let i = 1; i <= 7; i += 1) {
+    for (let i = 1; i <= TIERS.length; i += 1) {
       segs += `<div class="fl-seg${i <= n ? ' on' : ''}${i === n ? ' cur' : ''}"></div>`;
     }
-    const next = tier && tier.n < 7 ? TIERS[tier.n] : null;
+    const next = tier ? TIERS[tier.n] : null;
     heroEl.innerHTML = `
       <div class="fl-crest">${crestSvg(d.name, tier)}</div>
       <div class="fl-hmain">
@@ -5730,11 +5727,11 @@
         <div class="fl-hsub">${esc(loc || (d.fromBlock ? '仅读到总览区块' : '位置未标注'))}</div>
         <div class="fl-chips">${chipsOf(d)}</div>
       </div>
-      <div class="fl-ladder">
-        <div class="fl-lad-h"><i>规 模</i><b>${tier ? tier.name : '未标注'}</b>${tier ? `<i>${tier.n}/7</i>` : ''}</div>
+      <div class="fl-ladder"${tier ? ` title="${esc(tierDetails(tier))}"` : ''}>
+        <div class="fl-lad-h"><i>规 模</i><b>${tier ? tier.name : '未标注'}</b>${tier ? `<i>${tier.n}/${TIERS.length}</i>` : ''}</div>
         <div class="fl-segs">${segs}</div>
-        <div class="fl-lad-f">${tier ? `建筑槽 ${tier.slot}　·　基础月结余 ${tier.base}` : '未读到规模档'}</div>
-        <div class="fl-lad-n">${next ? `下一档 ${next.name}　槽 ${next.slot}　${next.base}` : (tier ? '已在阶梯顶档' : '')}</div>
+        <div class="fl-lad-f">${tier ? `建筑槽 ${tierSlots(tier)}　·　基础月结余 ${tier.base}` : '未读到规模档'}</div>
+        <div class="fl-lad-n">${next ? `下一档 ${next.name}　槽 ${tierSlots(next)}　${next.base}` : (tier ? '已在阶梯顶档' : '')}</div>
       </div>`;
   }
 
@@ -6109,7 +6106,7 @@
     const troops = units.reduce((a, u) => a + (u.n || 0), 0);
     const report = d.report;
     const FORMATION = ['民兵与巡逻队', '民兵与巡逻队', '守备队，含少量职业兵', '常备守备军，可有骑兵或魔导',
-      '成建制军团，可含飞行或大型魔物', '多支军团与边防军', '常备军、禁卫军与后备动员'];
+      '成建制军团，可含飞行或大型魔物', '多支军团与边防军', '常备军、禁卫军与后备动员', '位面军团、跨界守备、神眷卫队'];
     const formation = d.tier ? FORMATION[d.tier.n - 1] : '';
     const pay = report ? report.支出.filter((x) => /军|薪|饷|兵/.test(x.项目)) : [];
     const payer = pay.reduce((a, x) => a + (x.数额 || 0), 0);
@@ -6988,10 +6985,10 @@
         } catch (e2) { /* 忽略 */ }
 
         /* 档位参考：让模型知道这块地该干多大的事 */
-        const scale = (d && d.规模档) || info.规模 || '';
-        const tier = (typeof TIERS !== 'undefined' ? TIERS : []).find((t) => t.name === scale);
+        const tier = d && d.tier;
+        const scale = tier ? tier.name : ((d && d.meta && d.meta.规模档) || info.规模档 || info.规模 || '');
         const tierNote = tier
-          ? (tier.value + '　建筑槽 ' + tier.slot + '　基础月结余 ' + tier.base)
+          ? (tierDetails(tier) + ' · 建筑槽 ' + tierSlots(tier) + ' · 基础月结余 ' + tier.base)
           : '';
 
         const govName = (d && d.gov && (d.gov.名称 || d.gov.name || d.gov.政体)) || '';
@@ -7350,12 +7347,12 @@
     html += row('总览区块', withBlock ? yes(withBlock + ' 块有 [领地] 行') : warn('没有读到 <fief_domain>'));
     html += row('账本区块', data.reports && data.reports.last ? yes('最近一期 ' + esc(data.reports.last.周期 || '')) : warn('没有 <fief_report>'));
     html += row('规划区块', data.plans.length ? yes(data.plans.length + ' 项') : warn('没有 <fief_build>'));
-    html += row('规模档', data.domains.filter((d) => d.tier).length ? yes(data.domains.filter((d) => d.tier).length + ' 块识别出档位') : warn('没识别出七档'));
+    html += row('规模档', data.domains.filter((d) => d.tier).length ? yes(data.domains.filter((d) => d.tier).length + ' 块识别出档位') : warn('没识别出规模档'));
     const ta = tierAudit(msgs);
     html += row('档位表对数', ta.matched
-      ? yes('最近上下文里出现 ' + ta.matched + '/7 个档名' + (ta.inOrder ? '，顺序一致' : '，顺序对不上'))
+      ? yes('最近上下文里出现 ' + ta.matched + '/' + ta.total + ' 个档名' + (ta.inOrder ? '，顺序一致' : '，顺序对不上'))
       : warn('上下文里一个档名都没出现，无法核对'));
-    html += row('脚本档位槽位', '<code>' + ta.slots.join(' / ') + '</code>　<span style="color:var(--fl-dimmer);font-size: calc(11px * var(--fl-fs, 1))">应对上世界书 6/10/18/30/45/60+/90+</span>');
+    html += row('脚本档位槽位', '<code>' + TIERS.map(tierSlots).join(' / ') + '</code>');
 
     html += '<div class="fl-diag-h">建 筑 档 案 库</div>';
     html += row('存储位置', '<code>' + esc(STORE_KEY) + '</code>' + (vars && vars[STORE_KEY] ? yes('　已写进聊天变量') : warn('　仅本机缓存')));

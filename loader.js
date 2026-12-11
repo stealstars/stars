@@ -22,15 +22,16 @@
    *   填 '0.9.68'   → 锁死那版，线上再发新版也不跟
    * 每版发布会打一个 git tag，所以历史版本永远可取、内容永不改变。
    */
-  const TARGET_VERSION = '0.9.96';
+  const TARGET_VERSION = '0.9.97';
 
   /* 锁版本时走 tag 路径，没锁就走分支 */
   const REF = TARGET_VERSION ? ('v' + TARGET_VERSION) : BRANCH;
 
-  /* 源站：jsDelivr 在前（国内通常最快），GitHub raw 兜底 */
+  /* 源站：启动时解码仓库路径，jsDelivr 在前，GitHub raw 兜底 */
+  const sourcePath = atob('c3RlYWxzdGFycy9zdGFycw==');
   const SOURCES = [
-    'https://cdn.jsdelivr.net/gh/stealstars/stars@' + REF + '/',
-    'https://raw.githubusercontent.com/stealstars/stars/' + REF + '/',
+    'https://cdn.jsdelivr.net/gh/' + sourcePath + '@' + REF + '/',
+    'https://raw.githubusercontent.com/' + sourcePath + '/' + REF + '/',
   ];
 
   const CACHE_NAME = 'fief-ledger-v1';
@@ -46,7 +47,7 @@
    * 但 loader.js 自己的改动拉不到。所以启动时先问线上有没有更新版，有就装来跑。
    * 不 +1 的话，线上那份旧的判断「不比我的新」，改了等于没改。
    */
-  const LOADER_VERSION = '12';
+  const LOADER_VERSION = '14';
 
   const state = {
     disposed: false,

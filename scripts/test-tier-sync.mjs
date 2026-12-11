@@ -1,123 +1,84 @@
-/**
- * 七档数值同步校验。
- *
- * 背景：世界书的「七档规模阶梯」被硬编码进两处——
- *   modules/core.js          TIERS 数组（面板显示「建筑槽 / 基础月结余」）
- *   modules/prompts/diplomacy.js  外交页建档提示词里的查表
- * 世界书改一版数值，这两处就过时一次。实测 v9 之前每一档的领地价值都错了几十倍。
- *
- * 这个测试直接读世界书，逐项比对，脱节就红。
- */
+/** 用当前领地世界书逐项核对脚本档位、外交提示和位面档读取。 */
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { loadExtBook } from './ext-book.mjs';
 
-let pass = 0, fail = 0;
-function ok(name, cond, extra) {
-  if (cond) { pass += 1; console.log('  OK   ' + name); }
-  else { fail += 1; console.log('  FAIL ' + name + (extra !== undefined ? ' -> ' + extra : '')); }
-}
-
-/* ---------- 1. 从世界书解析七档表 ---------- */
-/* 七档表在「领地扩展」世界书里，不在命定本体卡里。
-   文件名带不带 -1 后缀看导出次数，交给 ext-book.mjs 去找。 */
-const EXT_BOOK = loadExtBook();
-if (!EXT_BOOK) {
-  console.log('跳过：没找到领地扩展世界书（D:/223/领地开始/领地扩展*.json）');
+const book = loadExtBook();
+if (!book) {
+  console.log('未找到领地扩展世界书，跳过对照。');
   process.exit(0);
 }
-const entries = EXT_BOOK.entries;
+const table = book.entries.find((entry) => /档\|名称\|品质\|领地价值/.test(entry.content || ''));
+assert.ok(table, '世界书应有正式档位表');
+const rows = table.content.split(/\r?\n/)
+  .filter((line) => /^\s*\d+\|/.test(line))
+  .map((line) => line.trim().split('|').slice(0, 8));
+assert.equal(rows.length, 8, '应读出八档');
+assert.equal(rows.at(-1)[1], '位面');
 
-let tableText = '';
-for (const e of entries) {
-  const body = String(e.content || '');
-  if (/档\|名称\|品质\|领地价值/.test(body)) { tableText = body; break; }
-}
-if (!tableText) {
-  console.log('✘ 世界书里找不到七档表（档|名称|品质|领地价值）');
-  process.exit(1);
-}
+const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
+const context = { chat: [], chatId: 'tier-sync', chatMetadata: {} };
+const document = { body: {}, querySelector: () => null, getElementById: () => null };
+const browser = { document, SillyTavern: { getContext: () => context }, console };
+browser.window = browser;
+browser.parent = browser;
 
-const BOOK = [];
-for (const line of tableText.split('\n')) {
-  const t = line.trim();
-  if (!/^[1-7]\|/.test(t)) continue;
-  const p = t.split('|').map((x) => x.trim());
-  BOOK.push({
-    n: Number(p[0]),
-    name: p[1],
-    value: p[3],        // 领地价值
-    slot: p[4],         // 槽
-    base: p[5],         // 基础月结余B
-    delta: p[6],        // 修正块Δ
-    lv: p[7],           // 实力下限
-  });
-}
+const core = read('../modules/core.js');
+const boot = '  loadLog();   // 上次';
+assert.ok(core.includes(boot));
+const expose = [
+  '  window.tiers = { all: TIERS, find: tierOf, slots: tierSlots, build: buildLedger,',
+  '    hero(domain) { heroEl = {}; renderHero(domain); return heroEl.innerHTML; }',
+  '  }; return;',
+].join('\n');
+vm.runInNewContext(core.replace(boot, expose + '\n' + boot), browser);
+vm.runInNewContext(read('../modules/worldbook.js'), browser);
+const promptSource = read('../modules/prompts/diplomacy.js');
+vm.runInNewContext(promptSource, browser);
 
-console.log('=== 1. 世界书七档表 ===');
-ok('解析出 7 档', BOOK.length === 7, BOOK.length);
-for (const b of BOOK) {
-  console.log('  ' + b.n + ' ' + b.name.padEnd(8) + b.value.padEnd(14) + '槽 ' + String(b.slot).padEnd(4) + b.base);
-}
+const { tiers, __fiefBook: worldbook } = browser;
+const diplomacy = browser.__fiefPrompts['外交档案'];
+const promptRows = diplomacy.system.split('\n').filter((line) => /^\s*\d+\s/.test(line))
+  .map((line) => line.trim().split(/\s+/));
+assert.equal(tiers.all.length, rows.length);
+assert.equal(promptRows.length, rows.length);
 
-/* ---------- 2. core.js 的 TIERS ---------- */
-const coreSrc = fs.readFileSync('D:/223/fief-ledger/modules/core.js', 'utf8');
-const coreBlock = coreSrc.match(/const TIERS = \[([\s\S]*?)\n  \];/);
-ok('core.js 找到 TIERS', !!coreBlock);
-
-const CORE = [];
-if (coreBlock) {
-  const re = /\{ n: (\d+), name: '([^']+)', value: '([^']+)', slot: (\d+), base: '([^']+)'/g;
-  let m;
-  while ((m = re.exec(coreBlock[1])) !== null) {
-    CORE.push({ n: Number(m[1]), name: m[2], value: m[3], slot: Number(m[4]), base: m[5] });
-  }
-}
-
-console.log('\n=== 2. core.js TIERS 与世界书一致 ===');
-ok('core.js 解析出 7 档', CORE.length === 7, CORE.length);
-
-for (const b of BOOK) {
-  const c = CORE.find((x) => x.n === b.n);
-  if (!c) { ok(b.n + ' ' + b.name + ' 存在', false, '缺'); continue; }
-  ok(b.n + ' ' + b.name + ' 名称', c.name === b.name, c.name);
-
-  /* 领地价值：世界书写 200-500万Z，core 也应是 200-500万Z */
-  const norm = (s) => String(s).replace(/[–—~～]/g, '-').replace(/\s/g, '');
-  ok(b.n + ' ' + b.name + ' 领地价值 ' + b.value, norm(c.value) === norm(b.value), c.value);
-
-  /* 建筑槽：世界书 60+ / 90+，core 存 60 / 90 */
-  ok(b.n + ' ' + b.name + ' 建筑槽 ' + b.slot, String(c.slot) === String(b.slot).replace('+', ''), c.slot);
-
-  /* 基础月结余：世界书 +50万Z，core 是 +50万Z/月 */
-  ok(b.n + ' ' + b.name + ' 基础月结余 ' + b.base, norm(c.base) === norm(b.base) + '/月', c.base);
+for (const [n, name, quality, value, slots, base, delta, rank] of rows) {
+  const tier = tiers.find(name);
+  const displayRank = rank.match(/^(Lv\.\d+-\d+)\(([一二三四五六七])层\)$/);
+  assert.ok(displayRank, name + ' 实力格式');
+  assert.equal(tier.n, Number(n), name + ' 序号');
+  assert.equal(tier.value, value, name + ' 领地价值');
+  assert.equal(tiers.slots(tier), slots, name + ' 建筑槽');
+  assert.equal(tier.base, base + '/月', name + ' 基础月结余');
+  assert.equal(tier.delta, delta, name + ' 修正块');
+  assert.equal(tier.lv.replace('–', '-'), '第' + displayRank[2] + '层级 ' + displayRank[1], name + ' 实力下限');
+  assert.deepEqual(promptRows[Number(n) - 1], [n, name, quality, value, slots, base + '/月', delta, rank]);
+  assert.equal(worldbook.placeScale('[领地规模:' + name + ']'), name);
+  assert.equal(diplomacy.normalize({ 规模档: name, 人口: '十余人' }).规模档, name);
+  assert.equal(diplomacy.normalize({ 规模档: name, 人口: '十余人' }).人口, '十余人', name + ' 人口取实况');
 }
 
-/* ---------- 3. 外交页提示词表格 ---------- */
-const promptSrc = fs.readFileSync('D:/223/fief-ledger/modules/prompts/diplomacy.js', 'utf8');
-const rows = [];
-for (const line of promptSrc.split('\n')) {
-  const m = line.match(/'\s+([1-7]) (\S+)\s+\S+\s+(\d+\+?)\s+(\+[^']+\/月)',/);
-  if (m) rows.push({ n: Number(m[1]), name: m[2], slot: m[3], base: m[4] });
-}
+const plane = tiers.find('位面');
+assert.ok(table.content.includes('8档须七层且具位面权柄'));
+assert.match(plane.requirement, /位面权柄/);
+assert.match(diplomacy.system, /第七层级（Lv\.25–28）且具位面权柄/);
+assert.equal(diplomacy.normalize({ 规模档: '第八档·位面', 人口: '跨界生灵' }).人口, '跨界生灵');
 
-console.log('\n=== 3. 外交页提示词表格一致 ===');
-ok('提示词解析出 7 行', rows.length === 7, rows.length);
-for (const b of BOOK) {
-  const r = rows.find((x) => x.n === b.n);
-  if (!r) { ok(b.n + ' ' + b.name + ' 在提示词里', false, '缺'); continue; }
-  const norm = (s) => String(s).replace(/[–—~～]/g, '-').replace(/\s/g, '');
-  ok(b.n + ' ' + b.name + ' 月结余 ' + b.base, norm(r.base) === norm(b.base) + '/月', r.base);
-  ok(b.n + ' ' + b.name + ' 槽 ' + b.slot, String(r.slot) === String(b.slot), r.slot);
-}
-
-/* ---------- 4. 旧的错误数值不许残留 ---------- */
-console.log('\n=== 4. 旧数值不许残留 ===');
-const STALE = ['400万–1500万Z', '5亿–10亿Z', '60亿–100亿Z', '400亿–800亿Z',
-  '3000亿Z+', '2万亿–3万亿Z', '10万亿–12万亿Z',
-  '+2万Z/月', '+60万Z/月', '+400万Z/月', '+2500万Z/月'];
-const both = coreSrc + promptSrc;
-const hit = STALE.filter((s) => both.includes(s));
-ok('没有旧档位数值', hit.length === 0, hit.join(','));
-
-console.log('\n' + (fail ? fail + ' 项失败  ' : '全部通过 ✔  ') + (pass + fail) + ' 项');
-process.exit(fail ? 1 : 0);
+context.chat = [{
+  mes: '<fief_domain>\n[领地|测试位面|位面|示例]\n[状态|68|70|充足|亿级]\n</fief_domain>',
+  variables: { stat_data: { 主角: { 资产: {
+    测试位面: { 类型: '领地', 标签: '[领地规模:位面]', 描述: '治理: 治安68｜民心70｜物资充足｜人口跨界生灵' },
+  } } } },
+}];
+const domain = tiers.build().domains.find((d) => d.name === '测试位面');
+assert.ok(domain);
+assert.equal(domain.tier.n, 8);
+assert.equal(domain.gov.人口, '跨界生灵');
+const hero = tiers.hero(domain);
+assert.match(hero, /8\/8/);
+assert.match(hero, /建筑槽 120\+/);
+assert.match(hero, /已在阶梯顶档/);
+assert.match(tiers.hero({ ...domain, tier: tiers.find('大国') }), /下一档 位面　槽 120\+/);
+console.log('八档数值与《领地》一致，位面面板、上一级晋升提示、外交归并和实况人口全部通过。');
